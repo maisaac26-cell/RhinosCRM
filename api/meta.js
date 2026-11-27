@@ -6,6 +6,7 @@ const SB_URL = 'https://konbqkvrcnxzpltxjdyj.supabase.co';
 const SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImtvbmJxa3ZyY254enBsdHhqZHlqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzQwNDg1MDQsImV4cCI6MjA4OTYyNDUwNH0.vya3WNSXf-GLaF9i1atTyB_l5LN91g45-SwhE-Dhalc';
 const META_V = 'v21.0';
 import waVentas from '../lib/wa-ventas.js';
+const RHINOS_WA_PHONE = '5491176211983';
 
 async function sbGet(path) {
   const r = await fetch(`${SB_URL}/rest/v1/${path}`, {
@@ -1802,7 +1803,7 @@ async function runBatchLaunchStart(req, res) {
 function buildCtaObject(ctaType) {
   const map = {
     INSTAGRAM_MESSAGE: { type: 'INSTAGRAM_MESSAGE', value: { app_destination: 'INSTAGRAM_DIRECT' } },
-    WHATSAPP_MESSAGE:  { type: 'WHATSAPP_MESSAGE',  value: { app_destination: 'WHATSAPP' } },
+    WHATSAPP_MESSAGE:  { type: 'WHATSAPP_MESSAGE',  value: { app_destination: 'WHATSAPP', link: `https://wa.me/${RHINOS_WA_PHONE}` } },
     MESSENGER_MESSAGE: { type: 'MESSENGER_MESSAGE', value: { app_destination: 'MESSENGER' } },
     LEARN_MORE:        { type: 'LEARN_MORE' },
     CONTACT_US:        { type: 'CONTACT_US' },
@@ -1940,6 +1941,83 @@ async function runGetAdPreview(req, res) {
   }
 }
 
+// ── CREATE WHATSAPP CAMPAIGN ──────────────────────────────────────────────────
+// Creates a Click-to-WhatsApp campaign + adset ready for a video or image ad.
+// Returns { ok, campaign_id, adset_id } so the caller can follow up with create_video_ad.
+async function runCreateWhatsAppCampaign(req, res) {
+  try {
+    const cfg       = await getMetaConfig();
+    const token     = cfg.meta_access_token  || '';
+    const rawId     = cfg.meta_ad_account_id || '';
+    const pageId    = cfg.meta_page_id       || '';
+    const accountId = rawId.replace(/^act_/i, '');
+
+    if (!token || token === 'pending' || !accountId)
+      return res.status(200).json({ ok: false, error: 'Meta no configurado' });
+    if (!pageId)
+      return res.status(200).json({ ok: false, error: 'Page ID no configurado' });
+
+    const { campaign_name, budget_daily, age_min, age_max } = req.body || {};
+    if (!campaign_name) return res.status(200).json({ ok: false, error: 'campaign_name requerido' });
+    if (!budget_daily)  return res.status(200).json({ ok: false, error: 'budget_daily requerido' });
+
+    // 1. Campaign — OUTCOME_ENGAGEMENT for messaging (broadest support)
+    const campaign = await metaPost(token, `act_${accountId}/campaigns`, {
+      name: campaign_name,
+      objective: 'OUTCOME_ENGAGEMENT',
+      status: 'ACTIVE',
+      special_ad_categories: [],
+    });
+
+    // 2. Adset — CONVERSATIONS optimization, WhatsApp destination
+    const budgetCents = Math.round(parseFloat(budget_daily) * 100);
+    const adset = await metaPost(token, `act_${accountId}/adsets`, {
+      name: campaign_name + ' — WhatsApp Adset',
+      campaign_id: campaign.id,
+      daily_budget: budgetCents,
+      billing_event: 'IMPRESSIONS',
+      optimization_goal: 'CONVERSATIONS',
+      destination_type: 'WHATSAPP',
+      promoted_object: {
+        page_id: pageId,
+        whatsapp_phone_number: RHINOS_WA_PHONE,
+      },
+      bid_strategy: 'LOWEST_COST_WITHOUT_CAP',
+      targeting: {
+        age_min: parseInt(age_min) || 28,
+        age_max: parseInt(age_max) || 60,
+        geo_locations: { countries: ['AR'] },
+        targeting_automation: { advantage_audience: 0 },
+      },
+      status: 'ACTIVE',
+    });
+
+    await Promise.all([
+      sbReq('POST', 'meta_campaigns?on_conflict=id', [{
+        id: campaign.id, name: campaign_name, status: 'ACTIVE',
+        objective: 'OUTCOME_ENGAGEMENT', budget_daily: parseFloat(budget_daily),
+        updated_at: new Date().toISOString(),
+      }]),
+      sbReq('POST', 'meta_adsets?on_conflict=id', [{
+        id: adset.id, campaign_id: campaign.id,
+        name: campaign_name + ' — WhatsApp Adset', status: 'ACTIVE',
+        budget_daily: parseFloat(budget_daily),
+        updated_at: new Date().toISOString(),
+      }]),
+    ]).catch(() => {});
+
+    return res.status(200).json({
+      ok: true,
+      campaign_id: campaign.id,
+      adset_id: adset.id,
+      whatsapp_phone: RHINOS_WA_PHONE,
+    });
+  } catch (err) {
+    console.error('[meta-create-whatsapp-campaign]', err.message);
+    return res.status(200).json({ ok: false, error: err.message });
+  }
+}
+
 export default async function handler(req, res) {
   const action = req.query?.action || 'sync';
   if (action === 'agent')             return runAgent(res);
@@ -1976,7 +2054,8 @@ export default async function handler(req, res) {
   if (action === 'update_ad_cta')      return runUpdateAdCta(req, res);
   if (action === 'duplicate_ad_cta')   return runDuplicateAdCta(req, res);
   if (action === 'get_ad_preview')     return runGetAdPreview(req, res);
-  if (action === 'budget_alert')       return runBudgetAlert(res);
+  if (action === 'budget_alert')             return runBudgetAlert(res);
+  if (action === 'create_whatsapp_campaign') return runCreateWhatsAppCampaign(req, res);
   return runSync(res);
 }
 

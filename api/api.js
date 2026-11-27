@@ -798,7 +798,7 @@ Si un campo no está disponible, usá null. imp_neto es el importe antes de IVA.
       const SYSTEM = `Sos el community manager de RhinosApp, un CRM para distribuidores de alimentos en Argentina.
 Marca: profesional, directa, disruptiva. Nunca corporativa.
 Tu objetivo: convertir interacciones en leads (demo por WhatsApp o Calendly).
-WhatsApp: +54 9 11 6822-3306 | Demo: calendly.com/comercial-rhinosapp
+WhatsApp: +54 9 11 7621-1983 | Demo: calendly.com/comercial-rhinosapp
 Respondé en español rioplatense, máximo 3 líneas para comentarios, más extenso para DMs.
 Usá 🦏 solo cuando sea natural. No uses signos de exclamación en exceso.`;
       const prompt = type === 'dm' 
@@ -847,7 +847,7 @@ CLIENTE: dueño de distribuidora (quesos, fiambres, bebidas, alimentos), 35-55 a
 
 IDENTIDAD: fondo #0d1117, acento #00e5cc, verde CTA #22c55e. Logo: 🦏 rinoceronte robótico. Tono: profesional, directo, disruptivo. Nunca corporativo.
 
-CONTACTO: WhatsApp +54 9 11 6822-3306 | calendly.com/comercial-rhinosapp | comercial@rhinosapp.com`;
+CONTACTO: WhatsApp +54 9 11 7621-1983 | calendly.com/comercial-rhinosapp | comercial@rhinosapp.com`;
 
       const prompt = `Generá contenido para Instagram de RhinosApp:
 MÓDULO/TEMA: ${modulo}
@@ -1610,7 +1610,7 @@ Respondé SOLO con JSON válido, sin markdown:
       const SYSTEM = `Sos el asistente de ventas de RhinosApp — CRM para distribuidoras de alimentos en Argentina.
 Respondés emails en nombre de RhinosApp con tono profesional, directo y cercano. Nunca corporativo.
 Objetivo: convertir leads en demos, responder consultas con claridad, manejar objeciones.
-Web: rhinosapp.vercel.app | WhatsApp: +54 9 11 6822-3306 | Demo: calendly.com/comercial-rhinosapp
+Web: rhinosapp.vercel.app | WhatsApp: +54 9 11 7621-1983 | Demo: calendly.com/comercial-rhinosapp
 Firmá siempre como: Equipo RhinosApp 🦏`;
       const prompt = `Generá una respuesta profesional para este email recibido en comercial@rhinosapp.com:
 

@@ -84,7 +84,7 @@ Reemplaza Excel y procesos manuales con una plataforma con visibilidad total en 
 Módulos: inteligencia comercial y reportes, panel principal, clientes y cuentas corrientes, proveedores, productos y stock en tiempo real, ventas y pedidos, cobranzas, compras, facturación electrónica AFIP/ARCA integrada, app móvil para vendedores.
 Cliente típico: dueño de distribuidora, 35-55 años, acostumbrado a Excel/WhatsApp, valora el orden y el control.
 Dolores reales: stock desactualizado en Excel, no saber cuánto le deben los clientes, pedidos en papel que se pierden, facturación lenta con errores, falta de reportes.
-Contacto: WhatsApp +54 9 11 6822-3306 | calendly.com/comercial-rhinosapp | comercial@rhinosapp.com`;
+Contacto: WhatsApp +54 9 11 7621-1983 | calendly.com/comercial-rhinosapp | comercial@rhinosapp.com`;
 
 async function generateBlogPostWithAI(topic) {
   const GEMINI_KEY = process.env.GEMINI_API_KEY;
