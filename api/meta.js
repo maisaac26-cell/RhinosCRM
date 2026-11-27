@@ -298,6 +298,22 @@ async function pushNotify(title, body) {
   } catch(e) {}
 }
 
+async function sendEmailToComercial(subject, text) {
+  try {
+    const rows = await sbGet('rhinos_config?key=in.(gmail_access_token)').catch(() => []);
+    const gmailToken = rows.find?.(r => r.key === 'gmail_access_token')?.value;
+    if (!gmailToken) return;
+    const encSubj = '=?UTF-8?B?' + Buffer.from(subject).toString('base64') + '?=';
+    const raw = `MIME-Version: 1.0\r\nTo: comercial@rhinosapp.com\r\nSubject: ${encSubj}\r\nContent-Type: text/plain; charset=utf-8\r\n\r\n${text}`;
+    const encoded = Buffer.from(raw).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    await fetch('https://gmail.googleapis.com/gmail/v1/users/me/messages/send', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${gmailToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ raw: encoded }),
+    });
+  } catch(e) {}
+}
+
 // ── SYNC ──────────────────────────────────────────────────────────────────────
 async function runSync(res) {
   const start = Date.now();
@@ -702,6 +718,48 @@ async function runWebhook(req, res) {
             ));
           }
         } catch(e) {}
+      }
+
+      // ── Mensajes entrantes de WhatsApp Business ──────────────────────────────
+      for (const change of (entry.changes || [])) {
+        if (change.field !== 'messages') continue;
+        const msgs     = change.value?.messages  || [];
+        const contacts = change.value?.contacts  || [];
+        for (const msg of msgs) {
+          if (msg.type !== 'text') continue;
+          const name  = contacts.find(c => c.wa_id === msg.from)?.profile?.name || `+${msg.from}`;
+          const phone = msg.from;
+          const text  = msg.text?.body || '';
+          const hora  = new Date().toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' });
+          await sendEmailToComercial(
+            `Nuevo mensaje WhatsApp: ${name}`,
+            `Alguien escribio por WhatsApp desde los anuncios.\n\nDe: ${name}\nTelefono: +${phone}\nMensaje: "${text}"\nHora: ${hora}\n\nResponder: https://wa.me/${phone}`
+          );
+          await pushNotify('💬 Mensaje WhatsApp', `${name}: ${text.slice(0, 60)}`);
+          await sbReq('POST', 'rhinos_leads', [{
+            name, phone: `+${phone}`, source: 'whatsapp', status: 'nuevo',
+            temperature: 'caliente', notes: `Msg WA: "${text.slice(0, 200)}"`,
+          }]).catch(() => {});
+          saved.push({ type: 'wa_message', from: name, phone });
+        }
+      }
+
+      // ── Mensajes entrantes de Instagram DM ───────────────────────────────────
+      for (const ig of (entry.messaging || [])) {
+        const text     = ig.message?.text || '';
+        if (!text) continue;
+        const senderId = ig.sender?.id || '';
+        const hora     = new Date().toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' });
+        await sendEmailToComercial(
+          `Nuevo mensaje Instagram DM`,
+          `Alguien escribio por Instagram DM desde los anuncios.\n\nUsuario ID: ${senderId}\nMensaje: "${text}"\nHora: ${hora}\n\nResponder en: https://business.facebook.com/latest/inbox/`
+        );
+        await pushNotify('💬 Mensaje Instagram DM', text.slice(0, 80));
+        await sbReq('POST', 'rhinos_leads', [{
+          name: `IG User ${senderId.slice(-6)}`, source: 'instagram_dm', status: 'nuevo',
+          temperature: 'caliente', notes: `Msg IG DM: "${text.slice(0, 200)}"`,
+        }]).catch(() => {});
+        saved.push({ type: 'ig_message', from: senderId });
       }
     }
     return res.status(200).json({ ok: true, saved });
