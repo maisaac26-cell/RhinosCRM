@@ -643,8 +643,36 @@ async function runWebhook(req, res) {
     return res.status(403).json({ error: 'Token de verificación incorrecto' });
   }
 
-  // POST de WhatsApp (bot de ventas) si Meta usa esta misma URL
-  if (req.body?.object === 'whatsapp_business_account') return waVentas.handle(req, res);
+  // POST de WhatsApp — primero notificar al equipo comercial, luego pasar al bot de ventas
+  if (req.body?.object === 'whatsapp_business_account') {
+    // Notificar email + guardar lead por cada mensaje entrante real
+    try {
+      for (const entry of (req.body.entry || [])) {
+        for (const change of (entry.changes || [])) {
+          if (change.field !== 'messages') continue;
+          const msgs     = change.value?.messages  || [];
+          const contacts = change.value?.contacts  || [];
+          for (const msg of msgs) {
+            if (msg.type !== 'text') continue;
+            const name  = contacts.find(c => c.wa_id === msg.from)?.profile?.name || `+${msg.from}`;
+            const phone = msg.from;
+            const text  = msg.text?.body || '';
+            const hora  = new Date().toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' });
+            await sendEmailToComercial(
+              `Nuevo mensaje WhatsApp: ${name}`,
+              `Alguien escribio por WhatsApp desde los anuncios.\n\nDe: ${name}\nTelefono: +${phone}\nMensaje: "${text}"\nHora: ${hora}\n\nResponder: https://wa.me/${phone}`
+            );
+            await pushNotify('💬 Mensaje WhatsApp', `${name}: ${text.slice(0, 60)}`);
+            await sbReq('POST', 'rhinos_leads', [{
+              name, phone: `+${phone}`, source: 'whatsapp', status: 'nuevo',
+              temperature: 'caliente', notes: `Msg WA: "${text.slice(0, 200)}"`,
+            }]).catch(() => {});
+          }
+        }
+      }
+    } catch(e) {}
+    return waVentas.handle(req, res);
+  }
 
   // POST: lead recibido desde Meta
   try {
