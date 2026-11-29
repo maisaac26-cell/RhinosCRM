@@ -300,15 +300,13 @@ async function pushNotify(title, body) {
 
 async function sendEmailToComercial(subject, text) {
   try {
-    const rows = await sbGet('rhinos_config?key=in.(gmail_access_token)').catch(() => []);
-    const gmailToken = rows.find?.(r => r.key === 'gmail_access_token')?.value;
-    if (!gmailToken) return;
+    const { token } = await getGmailTokenMeta();
     const encSubj = '=?UTF-8?B?' + Buffer.from(subject).toString('base64') + '?=';
     const raw = `MIME-Version: 1.0\r\nTo: comercial@rhinosapp.com\r\nSubject: ${encSubj}\r\nContent-Type: text/plain; charset=utf-8\r\n\r\n${text}`;
     const encoded = Buffer.from(raw).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
     await fetch('https://gmail.googleapis.com/gmail/v1/users/me/messages/send', {
       method: 'POST',
-      headers: { Authorization: `Bearer ${gmailToken}`, 'Content-Type': 'application/json' },
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({ raw: encoded }),
     });
   } catch(e) {}
